@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#a51e32"><title>Secret Santa Club</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{color-scheme:light;--bg:#fff8f3;--panel:#fff;--ink:#202923;--muted:#66736b;--red:#a51e32;--green:#176b45;--line:#eadbd2;--soft:#f7e9e2;--shadow:0 12px 34px #4a211414}
+[data-theme=dark]{color-scheme:dark;--bg:#111a16;--panel:#1b2922;--ink:#f1f6f1;--muted:#b0beb4;--red:#ef6671;--green:#64c795;--line:#34483c;--soft:#293b31;--shadow:0 12px 34px #0005}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:linear-gradient(120deg,#811629,#b42332 55%,#176b45);color:white;padding:24px 18px 28px}.top,.hero,main{max-width:980px;margin-left:auto;margin-right:auto}.top{display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{font-weight:850;letter-spacing:.03em}.hero{margin-top:22px}.hero h1{font-size:clamp(2rem,6vw,3.2rem);line-height:1.05;margin:0 0 9px}.hero p{margin:0;color:#ffebe6}main{padding:22px 16px 60px}.notice{padding:12px 14px;border-radius:12px;background:var(--soft);border:1px solid var(--line);color:var(--muted);margin-bottom:16px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--shadow)}.wide{grid-column:1/-1}h2{font-size:1.1rem;margin:0 0 12px}.sub{color:var(--muted);font-size:.9rem;margin:-5px 0 14px}label{display:block;font-weight:650;font-size:.9rem;margin:10px 0 5px}input,textarea{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:11px 12px;font:inherit}textarea{min-height:82px;resize:vertical}button{border:0;border-radius:11px;padding:10px 15px;font:700 .93rem system-ui;cursor:pointer;background:var(--green);color:white}button.secondary{background:var(--soft);color:var(--ink);border:1px solid var(--line)}button.danger{background:var(--red)}button:disabled{opacity:.45;cursor:not-allowed}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.pill{display:inline-block;border-radius:999px;padding:3px 9px;background:var(--soft);color:var(--muted);font-size:.78rem;font-weight:700}.player,.task,.pair{padding:10px 0;border-bottom:1px solid var(--line)}.player{display:flex;justify-content:space-between;gap:8px}.task:last-child,.player:last-child,.pair:last-child{border:0}.taskhead{display:flex;justify-content:space-between;gap:10px;align-items:center}.task small{color:var(--muted)}.empty{color:var(--muted);padding:12px 0}.hidden{display:none!important}.status{margin-top:10px;color:var(--muted);font-size:.9rem;white-space:pre-wrap}.error{color:var(--red)}.success{color:var(--green)}footer{color:var(--muted);font-size:.82rem;text-align:center;margin:22px 0}
+@media(max-width:650px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.card{padding:15px}.top{align-items:flex-start}}
+</style>
+</head>
+<body>
+<header><div class="top"><div class="brand">🎄 THE SECRET SANTA CLUB</div><button class="secondary" id="themeBtn" style="background:#ffffff22;color:white;border-color:#ffffff66">☾ Theme</button></div><div class="hero"><h1>Little tasks.<br>Big Christmas energy.</h1><p>A secret gift-giving game with a daily dose of festive mischief.</p></div></header>
+<main>
+<div class="notice" id="setupNotice">Website setup is incomplete. Add your Supabase project URL and publishable key in the configuration section of this file.</div>
+<div id="loading" class="card">Connecting to the shared game…</div>
+<div id="auth" class="grid hidden">
+<section class="card"><h2>🎁 Join the circle</h2><p class="sub">New here? Create an account with your email. Returning players can sign in.</p>
+<form id="signupForm"><label for="signupName">Your display name</label><input id="signupName" maxlength="60" autocomplete="name" required><label for="signupEmail">Email address</label><input id="signupEmail" type="email" autocomplete="email" required><label for="signupPassword">Password (at least 8 characters)</label><input id="signupPassword" type="password" minlength="8" autocomplete="new-password" required><div class="actions"><button>Create account / Join</button></div></form><div class="status" id="signupMsg"></div></section>
+<section class="card"><h2>🔐 Welcome back</h2><form id="loginForm"><label for="loginEmail">Email</label><input id="loginEmail" type="email" autocomplete="email" required><label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" required><div class="actions"><button>Sign in</button></div></form><div class="status" id="loginMsg"></div></section>
+</div>
+<div id="app" class="grid hidden">
+<section class="card"><h2>👋 Your account</h2><div id="me"></div><div class="actions"><button class="secondary" id="logoutBtn">Sign out</button></div><div id="profileMsg" class="status"></div></section>
+<section class="card"><h2>🧑‍🎄 Players</h2><div id="roster" class="empty">Loading players…</div><span class="pill" id="count">0 players</span></section>
+<section class="card wide" id="organizerCard"><h2>🗝️ Organizer controls</h2><p class="sub">Only the designated organizer account can draw names and reveal pairings.</p><div class="actions"><button id="drawBtn">Draw names & lock joining</button><button class="danger" id="revealBtn">Reveal on Christmas Eve</button></div><div id="gameStatus" class="status"></div><div id="organizerMsg" class="status"></div></section>
+<section class="card wide"><h2>📜 Your secret assignment</h2><p class="sub">Your assignment and the tasks sent to you are private to your account.</p><div id="assignment" class="empty">Loading your assignment…</div></section>
+<section class="card wide hidden" id="revealPanel"><h2>✨ The big reveal</h2><div id="pairs"></div></section>
+</div>
+<div id="globalMsg" class="status"></div><footer>Made for merry mischief · One shared game, across all your devices</footer>
+</main>
+<script>
+(()=>{
+'use strict';
+// 1) Replace these two values with the URL and publishable/anon key from Supabase > Project Settings > API.
+const SUPABASE_URL='https://htknldqmprxhfoofaaap.supabase.co';
+const SUPABASE_ANON_KEY='sb_publishable_ra7D70f0inL8HYK-CZYfdA_LKPw_Eif';
+const $=id=>document.getElementById(id);
+const configured=SUPABASE_URL.startsWith('https://')&&!SUPABASE_URL.includes('YOUR_')&&!SUPABASE_ANON_KEY.includes('YOUR_');
+let db=null,user=null,profile=null,game=null,roster=[],myPair=null,myTasks=[],outgoing=[];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const msg=(id,text,kind='')=>{$(id).textContent=text;$(id).className='status '+kind};
+function show(id,on){$(id).classList.toggle('hidden',!on)}
+function today(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+function nameOf(id){return roster.find(p=>p.id===id)?.display_name||'A player'}
+function setBusy(id,busy){const b=$(id).querySelector('button');if(b)b.disabled=busy}
+async function refresh(){
+ const [g,r,p,t,o]=await Promise.all([
+  db.from('game_state').select('*').eq('id',true).single(),
+  db.from('profiles').select('id,display_name').order('created_at'),
+  db.from('pairs').select('*'),
+  db.from('tasks').select('*').order('task_date',{ascending:false}),
+  db.from('pairs').select('*').eq('santa_id',user.id)
+ ]);
+ if(g.error)throw g.error;if(r.error)throw r.error;if(p.error)throw p.error;if(t.error)throw t.error;if(o.error)throw o.error;
+ game=g.data;roster=r.data;myPair=p.data.find(x=>x.santa_id===user.id)||null;myTasks=t.data.filter(x=>x.giftee_id===user.id);outgoing=t.data.filter(x=>x.santa_id===user.id);
+ render();
+}
+function render(){
+ $('me').innerHTML=`<strong>${esc(profile?.display_name||user.email)}</strong><div class="sub">${esc(user.email)}</div>`;
+ $('roster').innerHTML=roster.length?roster.map(p=>`<div class="player"><span>${esc(p.display_name)}</span><span class="pill">Joined</span></div>`).join(''):'<div class="empty">No players yet.</div>';
+ $('count').textContent=`${roster.length} player${roster.length===1?'':'s'}`;
+ const isOrg=game.organizer_id===user.id;
+ show('organizerCard',isOrg);
+ if(isOrg){
+  $('drawBtn').disabled=game.drawn_at!==null||roster.length<3;
+  $('revealBtn').disabled=!game.drawn_at||!!game.revealed_at;
+  $('gameStatus').textContent=game.revealed_at?'Pairings have been revealed.':game.drawn_at?'Names drawn. Joining is locked; assignments remain secret.':`Waiting for at least 3 players (${roster.length}/3).`;
+ }
+ show('revealPanel',!!game.revealed_at);
+ if(game.revealed_at){
+  $('pairs').innerHTML=[...roster].map(p=>{const pair=window._allPairs?.find(x=>x.santa_id===p.id);return pair?`<div class="pair"><strong>${esc(nameOf(pair.santa_id))}</strong> → ${esc(nameOf(pair.giftee_id))}</div>`:''}).join('');
+ }
+ renderAssignment();
+}
+function renderAssignment(){
+ const el=$('assignment');
+ if(!game.drawn_at){el.innerHTML='<div class="empty">The organizer will draw names once at least three players have joined.</div>';return}
+ let html='';
+ if(myPair)html+=`<div class="notice">🤫 Your giftee is <strong>${esc(nameOf(myPair.giftee_id))}</strong>. Keep it secret!</div><h3>Post a task for your giftee</h3><p class="sub">One task per giftee per date. Posting again today updates that task.</p><form id="taskForm"><label for="taskText">Today's task</label><textarea id="taskText" maxlength="500" required placeholder="e.g. Share a Christmas song with someone today…"></textarea><div class="actions"><button>Post / update today's task</button></div></form><div id="taskMsg" class="status"></div>`;
+ else html+='<p class="pill">Your Secret Santa is still secret 🤫</p>';
+ html+='<h3 style="font-size:1rem;margin-top:18px">Tasks sent to you</h3>';
+ html+=myTasks.length?myTasks.map(t=>`<div class="task"><div class="taskhead"><strong>${esc(t.task_text)}</strong><label style="margin:0;font-size:.85rem;font-weight:500"><input type="checkbox" data-task="${esc(t.id)}" ${t.done?'checked':''} style="width:auto"> Done</label></div><small>${esc(t.task_date)}</small></div>`).join(''):'<div class="empty">No tasks for you yet. Your Santa may surprise you!</div>';
+ if(game.revealed_at){const mySanta=window._allPairs?.find(x=>x.giftee_id===user.id);if(mySanta)html+=`<div class="notice">🎅 Your Secret Santa was <strong>${esc(nameOf(mySanta.santa_id))}</strong>.</div>`}
+ el.innerHTML=html;
+ const form=$('taskForm');if(form)form.addEventListener('submit',async e=>{e.preventDefault();const text=$('taskText').value.trim();if(!text)return;setBusy('taskForm',true);const {error}=await db.rpc('post_secret_task',{p_text:text,p_task_date:today()});setBusy('taskForm',false);if(error)msg('taskMsg',error.message,'error');else{msg('taskMsg','Task posted! Your giftee can see it.','success');await refresh()}});
+ el.querySelectorAll('[data-task]').forEach(c=>c.addEventListener('change',async()=>{c.disabled=true;const {error}=await db.rpc('mark_secret_task_done',{p_task_id:c.dataset.task,p_done:c.checked});if(error){msg('globalMsg',error.message,'error');c.checked=!c.checked}c.disabled=false;await refresh()}));
+}
+async function loadAllPairsIfRevealed(){
+ if(game?.revealed_at){const {data,error}=await db.from('pairs').select('*');if(error)throw error;window._allPairs=data;render()}else{window._allPairs=[]}
+}
+async function enterApp(){
+ show('loading',true);show('auth',false);show('app',false);
+ const {data:{user:u},error}=await db.auth.getUser();if(error)throw error;user=u;
+ if(!user){show('loading',false);show('auth',true);return}
+ const {data:pr,error:pe}=await db.from('profiles').select('*').eq('id',user.id).single();if(pe)throw pe;profile=pr;
+ await refresh();await loadAllPairsIfRevealed();show('loading',false);show('app',true);show('auth',false);
+}
+$('signupForm').addEventListener('submit',async e=>{e.preventDefault();setBusy('signupForm',true);const {data,error}=await db.auth.signUp({email:$('signupEmail').value.trim(),password:$('signupPassword').value,options:{data:{display_name:$('signupName').value.trim()}}});setBusy('signupForm',false);if(error)msg('signupMsg',error.message,'error');else msg('signupMsg',data.session?'Account created. Joining…':'Check your email to confirm your account, then sign in.','success');if(data.session)await enterApp()});
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();setBusy('loginForm',true);const {error}=await db.auth.signInWithPassword({email:$('loginEmail').value.trim(),password:$('loginPassword').value});setBusy('loginForm',false);if(error)msg('loginMsg',error.message,'error');else await enterApp()});
+$('logoutBtn').addEventListener('click',async()=>{await db.auth.signOut();await enterApp()});
+$('drawBtn').addEventListener('click',async()=>{if(!confirm('Draw assignments now? Joining will be locked.'))return;$('drawBtn').disabled=true;const {error}=await db.rpc('draw_secret_santa');if(error)msg('organizerMsg',error.message,'error');else msg('organizerMsg','Names drawn and joining locked.','success');await enterApp()});
+$('revealBtn').addEventListener('click',async()=>{if(!confirm('Reveal every pairing to all participants? This cannot be undone.'))return;$('revealBtn').disabled=true;const {error}=await db.rpc('reveal_secret_santa');if(error)msg('organizerMsg',error.message,'error');else msg('organizerMsg','Pairings revealed.','success');await enterApp()});
+$('themeBtn').addEventListener('click',()=>{const dark=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=dark?'dark':'light';$('themeBtn').textContent=dark?'☀ Light':'☾ Theme'});
+if(!configured){show('loading',false);msg('globalMsg','Setup needed: edit SUPABASE_URL and SUPABASE_ANON_KEY near the top of this file, then upload it to Vercel.');show('auth',true);$('setupNotice').classList.remove('hidden')}
+else{
+ $('setupNotice').classList.add('hidden');db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+ db.auth.onAuthStateChange(()=>{setTimeout(()=>enterApp().catch(e=>msg('globalMsg',e.message,'error')),0)});
+ enterApp().catch(e=>{show('loading',false);msg('globalMsg',e.message,'error')});
+}
+})();
+</script></body></html>
